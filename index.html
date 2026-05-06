@@ -1,159 +1,168 @@
-<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Scanner Comida - EPO 264</title>
+    <title>Scanner EPO 264 - Solo Folios</title>
     <script src="https://unpkg.com/html5-qrcode"></script>
     <style>
-        :root { --primary: #d63384; --secondary: #6c757d; --success: #198754; --danger: #dc3545; }
-        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: #f8f9fa; color: #333; }
+        :root { --primary: #d63384; --success: #198754; --danger: #dc3545; --dark: #343a40; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: #f8f9fa; }
+        header { background: var(--primary); color: white; padding: 15px; text-align: center; border-radius: 0 0 20px 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
         .container { max-width: 500px; margin: auto; padding: 15px; }
-        header { background: var(--primary); color: white; padding: 15px; text-align: center; border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        #reader { width: 100%; border-radius: 15px; overflow: hidden; margin-top: 15px; background: white; }
-        .card { background: white; padding: 15px; border-radius: 15px; margin-top: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
-        .status-box { padding: 20px; border-radius: 10px; font-weight: bold; font-size: 1.2rem; margin: 15px 0; min-height: 50px; display: flex; align-items: center; justify-content: center; text-align: center; }
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        .stat-card { background: white; padding: 15px; border-radius: 12px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); cursor: pointer; border-bottom: 4px solid #ddd; }
+        .stat-card span { display: block; font-size: 1.5rem; font-weight: bold; }
+        #reader { width: 100%; border-radius: 15px; overflow: hidden; background: white; border: 2px solid #ddd; }
+        .status-box { padding: 20px; border-radius: 10px; font-weight: bold; font-size: 1.2rem; margin: 15px 0; text-align: center; min-height: 60px; }
         .waiting { background: #e9ecef; color: #495057; }
         .is-success { background: #d1e7dd; color: #0f5132; border: 2px solid var(--success); }
         .is-error { background: #f8d7da; color: #842029; border: 2px solid var(--danger); }
-        .stats { display: flex; justify-content: space-around; margin-top: 10px; font-weight: bold; }
-        input[type="text"] { width: 70%; padding: 10px; border-radius: 5px; border: 1px solid #ddd; }
-        .btn { padding: 10px 15px; border: none; border-radius: 5px; color: white; font-weight: bold; cursor: pointer; }
-        .btn-add { background: var(--success); }
-        .btn-scan { background: var(--primary); width: 100%; font-size: 1.1rem; margin-top: 10px; }
-        .list-link { display: block; margin-top: 15px; color: var(--secondary); font-size: 0.9rem; text-decoration: none; }
+        .btn { width: 100%; padding: 15px; border: none; border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-next { background: var(--dark); color: white; display: none; }
+        #modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 1000; }
+        .modal-content { background: white; margin: 10% auto; padding: 20px; width: 85%; max-height: 70vh; border-radius: 15px; overflow-y: auto; }
+        .folio-item { padding: 10px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; font-family: monospace; }
     </style>
 </head>
 <body>
 
 <header>
-    <h2 style="margin:0">Día de las Madres 🌸</h2>
-    <div style="font-size: 0.9rem; opacity: 0.9;">Control de Alimentos EPO 264</div>
+    <h2 style="margin:0">EPO 264</h2>
+    <div style="font-size: 0.9rem; opacity: 0.9;">Control por Folio</div>
 </header>
 
 <div class="container">
-    <div class="stats">
-        <div>Total: <span id="total-count">0</span></div>
-        <div>Entregados: <span id="delivered-count">0</span></div>
-    </div>
-
-    <div id="status-display" class="status-box waiting">Esperando escaneo...</div>
-
-    <div id="reader" class="hidden"></div>
-    <button id="btn-toggle-scan" class="btn btn-scan" onclick="toggleScanner()">📷 INICIAR ESCÁNER</button>
-
-    <div class="card">
-        <h4 style="margin-top:0">Agregar Folio Extra</h4>
-        <div style="display:flex; gap:5px;">
-            <input type="text" id="new-folio" placeholder="Ej: EPO264-060">
-            <button class="btn btn-add" onclick="addNewFolio()">Añadir</button>
+    <div class="stats-grid">
+        <div class="stat-card" onclick="showList('missing')" style="border-color: var(--danger);">
+            Faltan <span id="count-missing">0</span>
+        </div>
+        <div class="stat-card" onclick="showList('delivered')" style="border-color: var(--success);">
+            Listos <span id="count-delivered">0</span>
         </div>
     </div>
 
-    <center>
-        <button onclick="resetData()" style="margin-top:30px; background:none; border:none; color:#bbb; font-size:0.7rem;">REINICIAR TODA LA APP</button>
-    </center>
+    <div id="status-display" class="status-box waiting">Listo para validar</div>
+    
+    <div id="reader"></div>
+    
+    <button id="btn-scan" class="btn btn-primary" onclick="startScanner()">📷 ACTIVAR CÁMARA</button>
+    <button id="btn-next" class="btn btn-next" onclick="resumeScanner()">⏭️ SIGUIENTE ESCANEO</button>
+</div>
+
+<div id="modal">
+    <div class="modal-content">
+        <h3 id="modal-title" style="margin-top:0; color: var(--primary);">Lista</h3>
+        <div id="modal-list"></div>
+        <button class="btn btn-primary" onclick="closeModal()" style="margin-top:20px">CERRAR</button>
+    </div>
 </div>
 
 <script>
-    // LISTA CARGADA DE LOS 59 FOLIOS
-    const initialFolios = [
-        "EPO264-001", "EPO264-002", "EPO264-003", "EPO264-004", "EPO264-005", "EPO264-006", "EPO264-007", "EPO264-008", "EPO264-009", "EPO264-010",
-        "EPO264-011", "EPO264-012", "EPO264-013", "EPO264-014", "EPO264-015", "EPO264-016", "EPO264-017", "EPO264-018", "EPO264-019", "EPO264-020",
-        "EPO264-021", "EPO264-022", "EPO264-023", "EPO264-024", "EPO264-025", "EPO264-026", "EPO264-027", "EPO264-028", "EPO264-029", "EPO264-030",
-        "EPO264-031", "EPO264-032", "EPO264-033", "EPO264-034", "EPO264-035", "EPO264-036", "EPO264-037", "EPO264-038", "EPO264-039", "EPO264-040",
-        "EPO264-041", "EPO264-042", "EPO264-043", "EPO264-044", "EPO264-045", "EPO264-046", "EPO264-047", "EPO264-048", "EPO264-049", "EPO264-050",
-        "EPO264-051", "EPO264-052", "EPO264-053", "EPO264-054", "EPO264-055", "EPO264-056", "EPO264-057", "EPO264-058", "EPO264-059"
-    ];
-
+    // Generación de los 65 folios (EPO264-001 al EPO264-065)
+    const totalFolios = 65;
+    const initialFolios = Array.from({length: totalFolios}, (_, i) => `EPO264-${(i+1).toString().padStart(3, '0')}`);
+    
     let db = JSON.parse(localStorage.getItem('epo_comida_db')) || {};
-    let scanner = null;
 
-    // Inicializar base de datos con los folios base si está vacía
-    if (Object.keys(db).length === 0) {
-        initialFolios.forEach(f => db[f] = { delivered: false });
+    // Inicializar o actualizar a 65 folios
+    if (Object.keys(db).length < totalFolios) {
+        initialFolios.forEach(f => {
+            if (!db[f]) db[f] = { delivered: false };
+        });
         save();
     }
 
-    function updateStats() {
-        const total = Object.keys(db).length;
-        const delivered = Object.values(db).filter(v => v.delivered).length;
-        document.getElementById('total-count').innerText = total;
-        document.getElementById('delivered-count').innerText = delivered;
-    }
+    let html5QrCode;
+    const statusDisplay = document.getElementById('status-display');
+    const btnScan = document.getElementById('btn-scan');
+    const btnNext = document.getElementById('btn-next');
 
     function save() {
         localStorage.setItem('epo_comida_db', JSON.stringify(db));
         updateStats();
     }
 
-    function toggleScanner() {
-        if (scanner) {
-            scanner.clear();
-            scanner = null;
-            document.getElementById('btn-toggle-scan').innerText = "📷 INICIAR ESCÁNER";
-            document.getElementById('status-display').className = "status-box waiting";
-            document.getElementById('status-display').innerText = "Escáner detenido";
-        } else {
-            scanner = new Html5QrcodeScanner("reader", { fps: 15, qrbox: 250 });
-            scanner.render(onScanSuccess);
-            document.getElementById('btn-toggle-scan').innerText = "🛑 DETENER ESCÁNER";
+    function updateStats() {
+        const delivered = Object.values(db).filter(v => v.delivered).length;
+        const total = Object.keys(db).length;
+        document.getElementById('count-delivered').innerText = delivered;
+        document.getElementById('count-missing').innerText = total - delivered;
+    }
+
+    async function startScanner() {
+        html5QrCode = new Html5Qrcode("reader");
+        btnScan.style.display = 'none';
+        const config = { fps: 15, qrbox: { width: 250, height: 250 } };
+        
+        try {
+            await html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess);
+            statusDisplay.innerText = "Buscando QR...";
+        } catch (err) {
+            alert("Error al abrir cámara.");
+            btnScan.style.display = 'block';
         }
     }
 
     function onScanSuccess(decodedText) {
-        // Extraer el folio después del símbolo "="
-        const folio = decodedText.split('=').pop().trim();
-        processFolio(folio);
-    }
-
-    function processFolio(folio) {
+        html5QrCode.pause(true); 
+        
+        // Limpieza de folio: toma lo que esté después del "=" o el texto directo
+        const parts = decodedText.split('=');
+        const folio = parts[parts.length - 1].trim().toUpperCase();
+        
         const display = document.getElementById('status-display');
         
         if (db[folio]) {
             if (db[folio].delivered) {
                 display.className = "status-box is-error";
-                display.innerText = "❌ YA ENTREGADO\nFolio: " + folio;
-                vibrateError();
+                display.innerText = "❌ YA ENTREGADO\n" + folio;
             } else {
                 db[folio].delivered = true;
                 save();
                 display.className = "status-box is-success";
-                display.innerText = "✅ VALIDO - ENTREGAR\nFolio: " + folio;
-                vibrateSuccess();
+                display.innerText = "✅ VÁLIDO\n" + folio;
             }
         } else {
             display.className = "status-box is-error";
-            display.innerText = "⚠️ NO ENCONTRADO\nEl folio " + folio + " no existe";
+            display.innerText = "⚠️ NO REGISTRADO\n" + folio;
         }
+        btnNext.style.display = 'block';
     }
 
-    function addNewFolio() {
-        const input = document.getElementById('new-folio');
-        const f = input.value.trim().toUpperCase();
-        if (f && !db[f]) {
-            db[f] = { delivered: false };
-            save();
-            input.value = "";
-            alert("Folio " + f + " agregado correctamente.");
+    function resumeScanner() {
+        btnNext.style.display = 'none';
+        statusDisplay.className = "status-box waiting";
+        statusDisplay.innerText = "Buscando QR...";
+        html5QrCode.resume();
+    }
+
+    function showList(type) {
+        const modal = document.getElementById('modal');
+        const listDiv = document.getElementById('modal-list');
+        listDiv.innerHTML = "";
+
+        if (type === 'delivered') {
+            document.getElementById('modal-title').innerText = "Folios Entregados";
+            const items = Object.keys(db).filter(f => db[f].delivered);
+            items.forEach(f => {
+                listDiv.innerHTML += `<div class="folio-item"><span>${f}</span> <span style="color:green">✔</span></div>`;
+            });
         } else {
-            alert("El folio ya existe o está vacío.");
+            document.getElementById('modal-title').innerText = "Folios Faltantes";
+            const items = Object.keys(db).filter(f => !db[f].delivered);
+            items.forEach(f => {
+                listDiv.innerHTML += `<div class="folio-item"><span>${f}</span> <span style="color:red">Pendiente</span></div>`;
+            });
         }
+        modal.style.display = 'block';
     }
 
-    function vibrateSuccess() { if (navigator.vibrate) navigator.vibrate([100, 50, 100]); }
-    function vibrateError() { if (navigator.vibrate) navigator.vibrate(500); }
-
-    function resetData() {
-        if (confirm("¿Borrar todos los datos y entregas?")) {
-            localStorage.removeItem('epo_comida_db');
-            location.reload();
-        }
-    }
+    function closeModal() { document.getElementById('modal').style.display = 'none'; }
 
     updateStats();
 </script>
 
 </body>
 </html>
-
